@@ -9,20 +9,55 @@ const SEC = {
   G1: { name: 'Chọn mẫu ngữ pháp', jp: '文法形式の判断', part: 'G', k: 13, instr: 'つぎの文の（　　）に入れるのに最もよいものを、1・2・3・4から一つえらびなさい。' },
   G2: { name: 'Sắp xếp câu ★', jp: '文の組み立て', part: 'G', k: 5, instr: 'つぎの文の ★ に入る最もよいものを、1・2・3・4から一つえらびなさい。' },
   G3: { name: 'Ngữ pháp đoạn văn', jp: '文章の文法', part: 'G', k: 0, instr: 'つぎの文章を読んで、文章全体の内容を考えて、空欄に入る最もよいものを、1・2・3・4から一つえらびなさい。' },
+  R4: { name: 'Đoạn văn ngắn', jp: '内容理解（短文）', part: 'R', groups: 4, instr: 'つぎの文章を読んで、質問に答えなさい。答えは、1・2・3・4から最もよいものを一つえらびなさい。' },
+  R5: { name: 'Đoạn văn vừa', jp: '内容理解（中文）', part: 'R', groups: 2, instr: 'つぎの文章を読んで、質問に答えなさい。答えは、1・2・3・4から最もよいものを一つえらびなさい。' },
+  R6: { name: 'Đoạn văn dài', jp: '内容理解（長文）', part: 'R', groups: 1, instr: 'つぎの文章を読んで、質問に答えなさい。答えは、1・2・3・4から最もよいものを一つえらびなさい。' },
+  R7: { name: 'Tìm thông tin', jp: '情報検索', part: 'R', groups: 1, instr: '右のページを読んで、下の質問に答えなさい。答えは、1・2・3・4から最もよいものを一つえらびなさい。' },
 };
 const SIDS = Object.keys(SEC);
-const PART = { V: { name: 'Từ vựng', jp: '文字・語彙', min: 30 }, G: { name: 'Ngữ pháp', jp: '文法', min: 25 } };
+const PART = {
+  V: { name: 'Từ vựng', jp: '文字・語彙', min: 30 },
+  G: { name: 'Ngữ pháp', jp: '文法', min: 25 },
+  R: { name: 'Đọc hiểu', jp: '読解', min: 45 },
+};
+const QT = {
+  lydo: { name: 'Hỏi lý do', jp: '理由', pat: '〜とあるが、なぜか／どうしてか', tip: 'Tìm đúng câu được gạch chân rồi đọc kỹ 1–2 câu ngay trước và sau nó. Lý do thường đi kèm 〜から, 〜ので, 〜ため, 〜のだ hoặc nằm ở câu giải thích ngay sau.' },
+  gachchan: { name: 'Ý nghĩa phần gạch chân, từ chỉ thị', jp: '下線部・指示語', pat: '〜とあるが、何か／どのようなことか／何を指しているか', tip: 'Từ chỉ thị こ・そ (この, その, そういう…) hầu như luôn chỉ nội dung ngay phía trước. Thử thay lựa chọn vào chỗ gạch chân xem câu có còn đúng nghĩa không.' },
+  ychinh: { name: 'Ý chính, quan điểm tác giả', jp: '主張・筆者の考え', pat: '筆者が一番言いたいことは何か／「私」はどう考えているか／テーマは何か', tip: 'Đọc kỹ đoạn cuối và các câu có 〜と思う, 〜のではないだろうか, 〜べきだ, 〜大切だ. Loại các lựa chọn chỉ đúng một chi tiết nhỏ nhưng không phải ý chính.' },
+  vieclam: { name: 'Việc cần làm, lời nhờ trong thư/thông báo', jp: '依頼・すべきこと', pat: '〜しなければならないことは何か／このメールで頼まれていることは何か', tip: 'Tìm các câu 〜てください, 〜てほしい, 〜なければならない, お願いします. Để ý hạn chót, chữ まず (trước tiên) và ai là người phải làm.' },
+  dien: { name: 'Điền vào chỗ trống', jp: '空欄補充', pat: '（　）に入れるのに最もよいものはどれか', tip: 'Xem quan hệ logic giữa câu trước và câu sau chỗ trống (nguyên nhân, đối lập, ví dụ) và ý của cả đoạn.' },
+  chitiet: { name: 'Chi tiết, nội dung đúng', jp: '内容一致', pat: '〜について、正しいもの／合っているものはどれか', tip: 'Đối chiếu từng lựa chọn với bài, gạch chỗ tương ứng. Cẩn thận lựa chọn nói quá (いつも, 必ず, 全部) hoặc đảo ngược chủ thể.' },
+  tracuu: { name: 'Tìm thông tin', jp: '情報検索', pat: '〜さんの希望に合うものはどれか／いくら払うか', tip: 'Đọc câu hỏi trước, gạch hết điều kiện (ngày, giờ, đối tượng, số người, giá). Dò bảng theo từng điều kiện và đừng bỏ qua các dòng ghi chú ※ ở cuối.' },
+};
+const QTS = Object.keys(QT);
 
 const Q = [];
+const GROUPS = new Map(); // gid -> [question ids]
 for (const ex of window.EXAMS) {
   for (const s of ex.s) {
-    for (const [n, q, o, a, note] of s.qs) {
-      Q.push({ id: `${ex.id}/${s.id}/${n}`, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, note: note || null, p: s.p || null });
+    if (s.g) {
+      s.g.forEach((g, gi) => {
+        const gid = `${ex.id}/${s.id}/g${gi}`;
+        GROUPS.set(gid, []);
+        for (const [n, q, o, a, t] of g.qs) {
+          const id = `${ex.id}/${s.id}/${n}`;
+          Q.push({ id, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, t, note: null, p: g.p || null, img: g.img || null, w: g.w, h: g.h, gid });
+          GROUPS.get(gid).push(id);
+        }
+      });
+    } else {
+      for (const [n, q, o, a, note] of s.qs) {
+        const gid = s.id === 'G3' ? `${ex.id}/G3` : null;
+        const id = `${ex.id}/${s.id}/${n}`;
+        Q.push({ id, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, note: note || null, p: s.p || null, gid });
+        if (gid) { if (!GROUPS.has(gid)) GROUPS.set(gid, []); GROUPS.get(gid).push(id); }
+      }
     }
   }
 }
 const QM = new Map(Q.map(q => [q.id, q]));
 const EXAMS = [...window.EXAMS].sort((a, b) => b.id.localeCompare(a.id));
+const isR = sid => SEC[sid].part === 'R';
 
 /* ================= storage ================= */
 const store = {
@@ -49,6 +84,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const app = document.getElementById('app');
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const num = n => n.toLocaleString('vi-VN');
+/** shuffle but keep questions of the same passage together and in order */
+function groupShuffle(list) {
+  const buckets = new Map();
+  for (const q of list) { const k = q.gid || q.id; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(q); }
+  return shuffle([...buckets.values()]).flatMap(b => b.sort((a, c) => a.n - c.n));
+}
 
 function fmt(s) {
   let h = esc(s);
@@ -61,16 +102,23 @@ function fmtPassage(p, cur) {
   return esc(p).split('\n').map(par => '<p>' + par.replace(/[（(](\d{2})([ab]?)[）)]/g, (m, n, s) =>
     `<span class="gap${+n === cur ? ' cur' : ''}" data-gap="${n}">（${n}${s}）</span>`) + '</p>').join('');
 }
-const isCols = q => q.sid !== 'V5' && q.o.every(o => o.replace(/⟦|⟧/g, '').length <= 12);
+function fmtReading(p) {
+  return esc(p).replace(/⟦([^⟧]*)⟧/g, '<u>$1</u>').split('\n').map(l => `<p>${l || '&nbsp;'}</p>`).join('');
+}
+function srcHTML(q) {
+  if (q.img) return `<figure class="doc"><a href="${q.img}" target="_blank" rel="noopener" title="Mở ảnh cỡ lớn"><img src="${q.img}" width="${q.w}" height="${q.h}" alt="Tài liệu của câu hỏi tìm thông tin, đề tháng ${q.label}" loading="lazy"></a><figcaption>Bấm vào ảnh để xem cỡ lớn.</figcaption></figure>`;
+  return `<div class="reading">${fmtReading(q.p || '')}</div>`;
+}
+const isCols = q => q.sid !== 'V5' && !isR(q.sid) && q.o.every(o => o.replace(/⟦|⟧/g, '').length <= 12);
 
 function optsHTML(q, key = '') {
-  return `<ol class="opts${isCols(q) ? ' cols' : ''}">` + q.o.map((o, i) =>
+  const cols = isCols(q) || (isR(q.sid) && q.o.every(o => o.length <= 8));
+  return `<ol class="opts${cols ? ' cols' : ''}">` + q.o.map((o, i) =>
     `<li><button class="opt" data-k="${key}" data-i="${i + 1}" aria-label="Lựa chọn ${i + 1}: ${esc(o.replace(/⟦|⟧/g, ''))}">` +
     `<span class="bub" aria-hidden="true">${i + 1}</span><span class="t">${fmt(o)}</span></button></li>`).join('') + '</ol>';
 }
 const PEN_O = '<svg class="pen draw" viewBox="0 0 34 44" aria-hidden="true"><ellipse cx="17" cy="22" rx="15" ry="19" transform="rotate(-8 17 22)"/></svg>';
 const PEN_X = '<svg class="pen draw" viewBox="0 0 34 44" aria-hidden="true"><path d="M5 38 L30 5"/></svg>';
-/** mark options in a container: chosen (1-4 or null) vs answer */
 function grade(container, chosen, answer, animate = true) {
   $$('.opt', container).forEach(b => {
     const i = +b.dataset.i;
@@ -83,12 +131,15 @@ function grade(container, chosen, answer, animate = true) {
     if (pen) b.insertAdjacentHTML('beforeend', animate ? pen : pen.replace(/pen draw/g, 'pen'));
   });
 }
-function qMeta(q) { return `<div class="qmeta"><span class="type">${esc(SEC[q.sid].name)} <span class="jp">${SEC[q.sid].jp}</span></span><span>Đề tháng ${q.label}, câu ${q.n}</span></div>`; }
+function typeTag(q) { return q.t ? `<span class="qtype">${esc(QT[q.t].name)}</span>` : ''; }
+function qMeta(q) {
+  return `<div class="qmeta"><span class="type">${esc(SEC[q.sid].name)} <span class="jp">${SEC[q.sid].jp}</span>${typeTag(q)}</span><span>Đề tháng ${q.label}, câu ${q.n}</span></div>`;
+}
 function qBody(q, withInstr = true) {
   let h = withInstr ? `<div class="instr">${SEC[q.sid].instr}</div>` : '';
   if (q.sid === 'G3' && q.p) h += `<div class="passage">${fmtPassage(q.p, q.n)}</div>`;
   if (q.sid === 'G3') h += `<div class="qtext"><span class="qnum">${q.n}</span>Chọn từ điền vào chỗ trống (${q.n}).</div>`;
-  else h += `<div class="qtext">${fmt(q.q)}</div>`;
+  else h += `<div class="qtext">${isR(q.sid) ? `<span class="qnum">${q.n}</span>` : ''}${fmt(q.q)}</div>`;
   return h;
 }
 function scrollGap(root) {
@@ -110,6 +161,7 @@ function route() {
   app.onclick = null;
   if (h === '/practice') viewPracticeSetup();
   else if (h === '/practice/run') practice ? viewPracticeRun() : go('#/practice');
+  else if (h === '/reading') viewReading();
   else if (h.startsWith('/mock/run')) mock ? viewMockRun() : go('#/mock');
   else if (h.startsWith('/mock')) viewMockSetup(new URLSearchParams(h.split('?')[1] || '').get('exam'));
   else if (h === '/result') lastResult ? viewResult() : go('#/mock');
@@ -119,23 +171,32 @@ function route() {
 }
 
 /* ================= home ================= */
+function bestLabel(b) {
+  if (!b) return '<span class="muted">–</span>';
+  const parts = Object.entries(b).sort((x, y) => y[0].length - x[0].length);
+  const [k, v] = parts[0];
+  const names = { VGR: 'cả 3 phần', VG: 'từ vựng + ngữ pháp', V: 'từ vựng', G: 'ngữ pháp', R: 'đọc hiểu' };
+  return `<span class="score-pill">${v}%</span> <span class="muted small">${names[k] || ''}</span>`;
+}
 function viewHome() {
   const done = Object.keys(stats).filter(id => QM.has(id));
   const ok = done.reduce((s, id) => s + stats[id][0], 0), all = done.reduce((s, id) => s + stats[id][0] + stats[id][1], 0);
-  const best = store.get('best', {});
+  let best = store.get('best', {});
   const day = Math.floor(Date.now() / 864e5);
-  const pool = Q.filter(q => q.sid !== 'G3');
+  const pool = Q.filter(q => !q.gid);
   const dq = pool[(day * 7919) % pool.length];
   const first = EXAMS[EXAMS.length - 1].label, last = EXAMS[0].label;
+  const nR = Q.filter(q => isR(q.sid)).length;
 
   app.innerHTML = `
   <section class="home-hero">
     <div>
-      <h1>Luyện từ vựng và ngữ pháp N3 bằng đề thi thật</h1>
-      <p class="lede">${num(Q.length)} câu hỏi từ ${EXAMS.length} đề JLPT N3, tháng ${first} đến tháng ${last}. Ôn theo từng dạng bài với đáp án ngay sau mỗi câu, hoặc làm cả đề có tính giờ.</p>
+      <h1>Luyện đề N3 bằng đề thi thật</h1>
+      <p class="lede">${num(Q.length)} câu hỏi từ ${EXAMS.length} đề JLPT N3, tháng ${first} đến tháng ${last}: từ vựng, ngữ pháp và ${num(nR)} câu đọc hiểu chia theo dạng. Ôn từng dạng với đáp án ngay, hoặc làm cả đề có tính giờ.</p>
       <div class="row">
         <a class="btn primary" href="#/practice">Bắt đầu ôn tập</a>
-        <a class="btn" href="#/mock">Làm đề thi thử</a>
+        <a class="btn" href="#/reading">Luyện đọc hiểu theo dạng</a>
+        <a class="btn ghost" href="#/mock">Làm đề thi thử</a>
       </div>
       <div class="stat-line">
         <div><b>${num(done.length)}</b>câu đã làm</div>
@@ -158,8 +219,9 @@ function viewHome() {
       <tbody>${EXAMS.map(ex => {
         const ids = Q.filter(q => q.ex === ex.id);
         const d = ids.filter(q => stats[q.id]).length;
+        const b = typeof best[ex.id] === 'number' ? { VG: best[ex.id] } : best[ex.id];
         return `<tr><td>Tháng ${ex.label}</td><td class="num">${ids.length}</td><td class="num">${d}/${ids.length}</td>
-          <td class="num">${best[ex.id] != null ? `<span class="score-pill">${best[ex.id]}%</span>` : '<span class="muted">–</span>'}</td>
+          <td class="num">${bestLabel(b)}</td>
           <td><a class="btn ghost small" href="#/mock?exam=${ex.id}">Thi thử</a></td></tr>`;
       }).join('')}</tbody>
     </table></div>
@@ -167,34 +229,77 @@ function viewHome() {
   const card = $('#daily');
   card.addEventListener('click', e => {
     const b = e.target.closest('.opt'); if (!b || b.disabled) return;
-    const i = +b.dataset.i; const ok = i === dq.a;
-    grade(card, i, dq.a); record(dq.id, ok);
-    $('#dailyFb').innerHTML = `<div class="feedback"><span class="verdict ${ok ? 'ok' : 'ng'}">${ok ? 'Chính xác.' : `Chưa đúng. Đáp án là ${dq.a}.`}</span><a class="btn small" href="#/practice">Ôn thêm</a></div>`;
+    const i = +b.dataset.i; const okk = i === dq.a;
+    grade(card, i, dq.a); record(dq.id, okk);
+    $('#dailyFb').innerHTML = `<div class="feedback"><span class="verdict ${okk ? 'ok' : 'ng'}">${okk ? 'Chính xác.' : `Chưa đúng. Đáp án là ${dq.a}.`}</span><a class="btn small" href="#/practice">Ôn thêm</a></div>`;
   });
+}
+
+/* ================= reading overview ================= */
+function viewReading() {
+  const R = Q.filter(q => isR(q.sid));
+  const cnt = f => R.filter(f).length;
+  const doneRate = f => { const xs = R.filter(f).filter(q => stats[q.id]); if (!xs.length) return ''; const ok = xs.filter(q => stats[q.id][2] === 1).length; return `${xs.length} câu đã làm, đúng ${Math.round(ok / xs.length * 100)}% ở lần gần nhất`; };
+  const PARTINFO = {
+    R4: 'Bốn bài đọc ngắn (khoảng 150–200 chữ), mỗi bài 1 câu hỏi. Hay gặp thư, email, bản ghi nhớ, thông báo và các đoạn ý kiến ngắn.',
+    R5: 'Hai bài khoảng 350 chữ, mỗi bài 3 câu hỏi. Thường là bài kể chuyện hoặc giải thích; câu hỏi đi theo thứ tự của bài.',
+    R6: 'Một bài dài khoảng 550 chữ với 4 câu hỏi. Câu cuối thường hỏi ý chính hoặc quan điểm của người viết.',
+    R7: 'Một tài liệu thông tin (thông báo, bảng giá, lịch, tờ quảng cáo) với 2 câu hỏi. Cần dò điều kiện trong bảng, không cần đọc hết.',
+  };
+  app.innerHTML = `
+  <h1>Đọc hiểu theo dạng</h1>
+  <p class="lede">${num(R.length)} câu đọc hiểu từ ${EXAMS.length} đề, chia theo 4 dạng bài trong đề và 7 dạng câu hỏi. Chọn một dạng để luyện; bài đọc sẽ hiện bên cạnh câu hỏi.</p>
+  <h2 class="mt">Theo dạng bài trong đề</h2>
+  <div class="tgrid">${['R4', 'R5', 'R6', 'R7'].map(s => `
+    <article class="tcard">
+      <h3><span class="jp mark">問題${s.slice(1)}</span> ${SEC[s].name} <span class="jp muted small">${SEC[s].jp}</span></h3>
+      <p>${PARTINFO[s]}</p>
+      <p class="small muted">${cnt(q => q.sid === s)} câu trong bộ đề.${doneRate(q => q.sid === s) ? ' ' + doneRate(q => q.sid === s) + '.' : ''}</p>
+      <button class="btn" data-sid="${s}">Luyện dạng bài này</button>
+    </article>`).join('')}</div>
+  <h2 class="mt">Theo dạng câu hỏi</h2>
+  <div class="tgrid">${QTS.map(t => `
+    <article class="tcard">
+      <h3>${QT[t].name} <span class="jp muted small">${QT[t].jp}</span></h3>
+      <p class="jp pat">${esc(QT[t].pat)}</p>
+      <p>${QT[t].tip}</p>
+      <p class="small muted">${cnt(q => q.t === t)} câu trong bộ đề.${doneRate(q => q.t === t) ? ' ' + doneRate(q => q.t === t) + '.' : ''}</p>
+      <button class="btn" data-t="${t}">Luyện dạng câu hỏi này</button>
+    </article>`).join('')}</div>`;
+  app.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const list = R.filter(q => b.dataset.sid ? q.sid === b.dataset.sid : q.t === b.dataset.t);
+    startPractice(groupShuffle(list).slice(0, 20).map(q => q.id));
+  };
 }
 
 /* ================= practice ================= */
 function viewPracticeSetup() {
-  const cfg = Object.assign({ types: SIDS, exams: EXAMS.map(e => e.id), count: 20, src: 'all', order: 'random' }, store.get('pcfg', {}));
-  let types = new Set(cfg.types), exams = new Set(cfg.exams.filter(id => EXAMS.some(e => e.id === id)));
+  const cfg = Object.assign({ types: SIDS.filter(s => !isR(s)), qtypes: QTS, exams: EXAMS.map(e => e.id), count: 20, src: 'all', order: 'random' }, store.get('pcfg', {}));
+  let types = new Set(cfg.types.filter(s => SEC[s])), qtypes = new Set(cfg.qtypes.filter(t => QT[t])), exams = new Set(cfg.exams.filter(id => EXAMS.some(e => e.id === id)));
   if (!exams.size) exams = new Set(EXAMS.map(e => e.id));
+  if (!qtypes.size) qtypes = new Set(QTS);
   let { count, src, order } = cfg;
 
-  const pool = () => Q.filter(q => types.has(q.sid) && exams.has(q.ex) &&
+  const pool = () => Q.filter(q => types.has(q.sid) && exams.has(q.ex) && (!q.t || qtypes.has(q.t)) &&
     (src === 'all' || (src === 'new' && !stats[q.id]) || (src === 'wrong' && stats[q.id] && stats[q.id][2] === 0)));
   const seg = (name, val, items) => `<div class="seg" role="group" data-seg="${name}">${items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(val)}">${l}</button>`).join('')}</div>`;
+  const chip = s => `<button type="button" class="chip" data-type="${s}" aria-pressed="${types.has(s)}">${SEC[s].name}<small><span class="jp">${SEC[s].jp}</span>, ${Q.filter(q => q.sid === s).length} câu</small></button>`;
 
   function render() {
     const n = pool().length;
     const take = count === 0 ? n : Math.min(count, n);
+    const anyR = [...types].some(isR);
     app.innerHTML = `
     <h1>Ôn tập</h1>
     <p class="lede">Chọn dạng bài và đề muốn luyện. Mỗi câu có đáp án ngay sau khi chọn.</p>
     <div class="panel">
-      ${['V', 'G'].map(p => `
+      ${['V', 'G', 'R'].map(p => `
         <div class="group-title"><h3>${PART[p].name} <span class="jp muted">${PART[p].jp}</span></h3>
           <button class="link" data-allp="${p}">${SIDS.filter(s => SEC[s].part === p).every(s => types.has(s)) ? 'Bỏ chọn cả phần' : 'Chọn cả phần'}</button></div>
-        <div class="chips">${SIDS.filter(s => SEC[s].part === p).map(s => `<button type="button" class="chip" data-type="${s}" aria-pressed="${types.has(s)}">${SEC[s].name}<small><span class="jp">${SEC[s].jp}</span>, ${Q.filter(q => q.sid === s).length} câu</small></button>`).join('')}</div>`).join('')}
+        <div class="chips">${SIDS.filter(s => SEC[s].part === p).map(chip).join('')}</div>`).join('')}
+      ${anyR ? `<div class="group-title"><h3>Dạng câu hỏi đọc hiểu</h3><button class="link" data-allqt>${qtypes.size === QTS.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</button></div>
+        <div class="chips">${QTS.map(t => `<button type="button" class="chip" data-qt="${t}" aria-pressed="${qtypes.has(t)}">${QT[t].name}<small><span class="jp">${QT[t].jp}</span>, ${Q.filter(q => q.t === t).length} câu</small></button>`).join('')}</div>` : ''}
     </div>
     <div class="panel">
       <div class="group-title"><h3>Đề thi</h3><button class="link" data-allex>${exams.size === EXAMS.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</button></div>
@@ -206,6 +311,7 @@ function viewPracticeSetup() {
         <div><h3>Số câu</h3>${seg('count', count, [[10, '10'], [20, '20'], [50, '50'], [0, 'Tất cả']])}</div>
         <div><h3>Thứ tự</h3>${seg('order', order, [['random', 'Ngẫu nhiên'], ['exam', 'Theo đề']])}</div>
       </div>
+      ${anyR ? '<p class="muted small" style="margin:14px 0 0">Các câu cùng một bài đọc luôn đi liền nhau.</p>' : ''}
     </div>
     <div class="setup-foot">
       <span class="muted">${n ? `Có ${num(n)} câu phù hợp.` : 'Không có câu nào phù hợp. Hãy chọn thêm dạng bài hoặc đề.'}</span>
@@ -216,6 +322,8 @@ function viewPracticeSetup() {
   app.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.type) { types.has(t.dataset.type) ? types.delete(t.dataset.type) : types.add(t.dataset.type); }
+    else if (t.dataset.qt) { qtypes.has(t.dataset.qt) ? qtypes.delete(t.dataset.qt) : qtypes.add(t.dataset.qt); }
+    else if ('allqt' in t.dataset) { qtypes = qtypes.size === QTS.length ? new Set() : new Set(QTS); }
     else if (t.dataset.allp) { const ss = SIDS.filter(s => SEC[s].part === t.dataset.allp); const all = ss.every(s => types.has(s)); ss.forEach(s => all ? types.delete(s) : types.add(s)); }
     else if (t.dataset.ex) { exams.has(t.dataset.ex) ? exams.delete(t.dataset.ex) : exams.add(t.dataset.ex); }
     else if ('allex' in t.dataset) { exams = exams.size === EXAMS.length ? new Set() : new Set(EXAMS.map(e => e.id)); }
@@ -223,9 +331,9 @@ function viewPracticeSetup() {
       const k = t.closest('[data-seg]').dataset.seg, v = t.dataset.v;
       if (k === 'count') count = +v; if (k === 'src') src = v; if (k === 'order') order = v;
     } else if (t.id === 'start') {
-      store.set('pcfg', { types: [...types], exams: [...exams], count, src, order });
+      store.set('pcfg', { types: [...types], qtypes: [...qtypes], exams: [...exams], count, src, order });
       let list = pool();
-      list = order === 'random' ? shuffle(list) : list.sort((a, b) => a.ex.localeCompare(b.ex) || SIDS.indexOf(a.sid) - SIDS.indexOf(b.sid) || a.n - b.n);
+      list = order === 'random' ? groupShuffle(list) : list.sort((a, b) => a.ex.localeCompare(b.ex) || SIDS.indexOf(a.sid) - SIDS.indexOf(b.sid) || a.n - b.n);
       if (count) list = list.slice(0, count);
       startPractice(list.map(q => q.id));
       return;
@@ -244,15 +352,19 @@ function viewPracticeRun() {
   if (P.i >= P.ids.length) return viewPracticeDone();
   const q = QM.get(P.ids[P.i]);
   const answered = P.ans[q.id];
-  app.innerHTML = `<div class="practice-wrap">
+  const R = isR(q.sid);
+  const prevSame = P.i > 0 && QM.get(P.ids[P.i - 1]).gid && QM.get(P.ids[P.i - 1]).gid === q.gid;
+  const qPart = `${qBody(q, !R)}${optsHTML(q)}<div id="fb"></div>`;
+  app.innerHTML = `<div class="${R ? 'practice-wide' : 'practice-wrap'}">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="muted">Câu ${P.i + 1} / ${P.ids.length}</span>
       <button class="btn ghost small" id="quit">Kết thúc lượt ôn</button></div>
     <div class="progress"><i style="width:${P.i / P.ids.length * 100}%"></i></div>
-    <div class="qcard" id="card">${qMeta(q)}${qBody(q)}${optsHTML(q)}<div id="fb"></div></div>
+    <div class="qcard" id="card">${qMeta(q)}${R ? `<div class="rd"><div class="rd-src" id="src">${srcHTML(q)}</div><div class="rd-q">${qPart}</div></div>` : qPart}</div>
     <p class="kbd" style="margin-top:12px">Phím tắt: 1–4 để chọn, Enter để sang câu tiếp.</p></div>`;
   const card = $('#card');
   scrollGap(card);
-  const next = () => { P.i++; viewPracticeRun(); window.scrollTo(0, 0); };
+  if (R && prevSame && P.srcScroll != null) { const s = $('#src .reading'); if (s) s.scrollTop = P.srcScroll; }
+  const next = () => { const s = $('#src .reading'); P.srcScroll = s ? s.scrollTop : null; P.i++; viewPracticeRun(); if (!R) window.scrollTo(0, 0); };
   const answer = i => {
     if (P.ans[q.id]) return;
     P.ans[q.id] = i;
@@ -271,53 +383,61 @@ function viewPracticeRun() {
     else if ((e.key === 'Enter' || e.key === 'ArrowRight') && P.ans[q.id] && e.target.id !== 'next') { e.preventDefault(); next(); }
   };
 }
+function breakdown(ids, ans) {
+  const bySec = SIDS.map(s => { const xs = ids.filter(id => QM.get(id).sid === s); return [s, xs.filter(id => ans[id] === QM.get(id).a).length, xs.length]; }).filter(x => x[2]);
+  const byType = QTS.map(t => { const xs = ids.filter(id => QM.get(id).t === t); return [t, xs.filter(id => ans[id] === QM.get(id).a).length, xs.length]; }).filter(x => x[2]);
+  return { bySec, byType };
+}
 function viewPracticeDone() {
   const P = practice;
   const ids = P.ids.filter(id => P.ans[id]);
   const ok = ids.filter(id => P.ans[id] === QM.get(id).a).length;
   const wrong = ids.filter(id => P.ans[id] !== QM.get(id).a);
-  const bySec = SIDS.map(s => { const xs = ids.filter(id => QM.get(id).sid === s); return [s, xs.filter(id => P.ans[id] === QM.get(id).a).length, xs.length]; }).filter(x => x[2]);
+  const { bySec, byType } = breakdown(ids, P.ans);
   app.innerHTML = `<div class="practice-wrap">
     <div class="result-top">${scoreCircle(ok, ids.length)}
       <div><h1>${ids.length ? (ok === ids.length ? 'Đúng hết. Rất tốt.' : `Đúng ${ok} trên ${ids.length} câu`) : 'Lượt ôn đã kết thúc'}</h1>
-        ${secTable(bySec)}</div></div>
+        ${secTable(bySec)}${byType.length ? `<h3 class="mt-s">Theo dạng câu hỏi đọc hiểu</h3>${typeTable(byType)}` : ''}</div></div>
     <div class="row">
       ${wrong.length ? `<button class="btn primary" id="redo">Làm lại ${wrong.length} câu sai</button>` : ''}
       <a class="btn" href="#/practice">Lượt ôn mới</a>
     </div></div>`;
-  if (wrong.length) $('#redo').onclick = () => startPractice(shuffle(wrong));
+  if (wrong.length) $('#redo').onclick = () => startPractice(groupShuffle(wrong.map(id => QM.get(id))).map(q => q.id));
 }
 function scoreCircle(ok, total) {
   return `<div class="big-score"><svg viewBox="0 0 168 168" aria-hidden="true"><ellipse cx="84" cy="84" rx="78" ry="74" transform="rotate(-12 84 84)"/></svg>
     <div><b>${total ? Math.round(ok / total * 100) : 0}</b><span>điểm / 100</span></div></div>`;
 }
-function secTable(rows) {
-  return `<table class="sec-table"><tbody>${rows.map(([s, ok, n]) => `<tr><td>${SEC[s].name} <span class="jp muted small">${SEC[s].jp}</span><div class="bar"><i style="width:${n ? ok / n * 100 : 0}%"></i></div></td><td>${ok}/${n}</td></tr>`).join('')}</tbody></table>`;
-}
+const barRow = (name, jp, ok, n) => `<tr><td>${name} <span class="jp muted small">${jp}</span><div class="bar"><i style="width:${n ? ok / n * 100 : 0}%"></i></div></td><td>${ok}/${n}</td></tr>`;
+const secTable = rows => `<table class="sec-table"><tbody>${rows.map(([s, ok, n]) => barRow(SEC[s].name, SEC[s].jp, ok, n)).join('')}</tbody></table>`;
+const typeTable = rows => `<table class="sec-table"><tbody>${rows.map(([t, ok, n]) => barRow(QT[t].name, QT[t].jp, ok, n)).join('')}</tbody></table>`;
 
 /* ================= mock exam ================= */
+const PARTS_OPT = [['VGR', 'Cả 3 phần'], ['VG', 'Từ vựng + Ngữ pháp'], ['V', 'Chỉ từ vựng'], ['G', 'Chỉ ngữ pháp'], ['R', 'Chỉ đọc hiểu']];
+const partsName = p => (PARTS_OPT.find(x => x[0] === p) || [, p])[1];
 function viewMockSetup(preset) {
-  let exam = preset && EXAMS.some(e => e.id === preset) ? preset : (store.get('mcfg', {}).exam || 'random');
-  let parts = store.get('mcfg', {}).parts || 'VG';
-  let timed = store.get('mcfg', {}).timed ?? true;
+  const mc = store.get('mcfg', {});
+  let exam = preset && EXAMS.some(e => e.id === preset) ? preset : (mc.exam || 'random');
+  let parts = PARTS_OPT.some(x => x[0] === mc.parts) ? mc.parts : 'VGR';
+  let timed = mc.timed ?? true;
   function render() {
     const mins = [...parts].reduce((s, p) => s + PART[p].min, 0);
     app.innerHTML = `
     <h1>Thi thử</h1>
-    <p class="lede">Làm bài như trong phòng thi: tô đáp án trên phiếu, nộp bài rồi xem điểm từng dạng câu hỏi.</p>
+    <p class="lede">Làm bài như trong phòng thi: tô đáp án trên phiếu, nộp bài rồi xem điểm theo từng dạng câu hỏi.</p>
     <div class="panel">
       <h3>Chọn đề</h3>
       <div class="chips">
-        <button type="button" class="chip" data-exam="random" aria-pressed="${exam === 'random'}">Đề tổng hợp ngẫu nhiên<small>Trộn câu từ ${EXAMS.length} đề, đúng cấu trúc đề thật</small></button>
+        <button type="button" class="chip" data-exam="random" aria-pressed="${exam === 'random'}">Đề tổng hợp ngẫu nhiên<small>Trộn câu và bài đọc từ ${EXAMS.length} đề, đúng cấu trúc đề thật</small></button>
       </div>
       <div class="chips" style="margin-top:10px">${EXAMS.map(e => `<button type="button" class="chip year" data-exam="${e.id}" aria-pressed="${exam === e.id}">Tháng ${e.label}</button>`).join('')}</div>
     </div>
     <div class="panel"><div class="row" style="gap:28px;align-items:flex-start">
-      <div><h3>Phần thi</h3><div class="seg" data-seg="parts">
-        ${[['VG', 'Từ vựng + Ngữ pháp'], ['V', 'Chỉ từ vựng'], ['G', 'Chỉ ngữ pháp']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === parts}">${l}</button>`).join('')}</div></div>
+      <div><h3>Phần thi</h3><div class="seg seg-wrap" data-seg="parts">
+        ${PARTS_OPT.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === parts}">${l}</button>`).join('')}</div></div>
       <div><h3>Thời gian</h3><div class="seg" data-seg="timed">
         <button type="button" data-v="1" aria-pressed="${timed}">${mins} phút</button><button type="button" data-v="0" aria-pressed="${!timed}">Không giới hạn</button></div></div>
-    </div><p class="muted small" style="margin:14px 0 0">Thời gian gợi ý: 30 phút cho từ vựng (theo đề thật) và 25 phút cho ngữ pháp.</p></div>
+    </div><p class="muted small" style="margin:14px 0 0">Theo đề thật: 30 phút cho từ vựng và 70 phút cho ngữ pháp + đọc hiểu (ở đây chia 25 phút ngữ pháp, 45 phút đọc hiểu).</p></div>
     <div class="setup-foot"><span class="muted">${describeMock(exam, parts)}</span><button class="btn primary" id="start">Bắt đầu làm bài</button></div>`;
   }
   render();
@@ -332,9 +452,9 @@ function viewMockSetup(preset) {
   };
 }
 function describeMock(exam, parts) {
-  const n = exam === 'random' ? SIDS.filter(s => parts.includes(SEC[s].part)).reduce((s, x) => s + (x === 'G3' ? 5 : SEC[x].k), 0)
-    : Q.filter(q => q.ex === exam && parts.includes(SEC[q.sid].part)).length;
-  return `${exam === 'random' ? 'Khoảng ' : ''}${n} câu.`;
+  if (exam !== 'random') return `${Q.filter(q => q.ex === exam && parts.includes(SEC[q.sid].part)).length} câu.`;
+  const n = SIDS.filter(s => parts.includes(SEC[s].part)).reduce((s, x) => s + (x === 'G3' ? 5 : isR(x) ? ({ R4: 4, R5: 6, R6: 4, R7: 2 })[x] : SEC[x].k), 0);
+  return `Khoảng ${n} câu.`;
 }
 function startMock(exam, parts, timed) {
   const secs = [];
@@ -343,11 +463,14 @@ function startMock(exam, parts, timed) {
     let qs;
     if (exam !== 'random') qs = Q.filter(q => q.ex === exam && q.sid === s);
     else if (s === 'G3') { const ex = EXAMS[Math.floor(Math.random() * EXAMS.length)].id; qs = Q.filter(q => q.ex === ex && q.sid === 'G3'); }
+    else if (isR(s)) {
+      const gids = shuffle([...new Set(Q.filter(q => q.sid === s).map(q => q.gid))]).slice(0, SEC[s].groups);
+      qs = gids.flatMap(g => GROUPS.get(g).map(id => QM.get(id)));
+    }
     else qs = shuffle(Q.filter(q => q.sid === s)).slice(0, SEC[s].k);
     secs.push({ sid: s, qs: qs.map(q => q.id) });
   }
-  // display numbers: continuous within each part
-  const dn = {}; let c = { V: 0, G: 0 };
+  const dn = {}; const c = { V: 0, G: 0, R: 0 };
   for (const s of secs) for (const id of s.qs) dn[id] = ++c[SEC[s.sid].part];
   const total = secs.reduce((a, s) => a + s.qs.length, 0);
   const mins = [...parts].reduce((s, p) => s + PART[p].min, 0);
@@ -362,22 +485,26 @@ function booklet(M, graded) {
       part = SEC[s.sid].part;
       h += `<div class="part-head">${PART[part].name}<span class="jp">${PART[part].jp}</span></div>`;
     }
-    const idx = SIDS.filter(x => SEC[x].part === part).indexOf(s.sid) + 1;
+    const idx = s.sid.startsWith('R') ? +s.sid.slice(1) : SIDS.filter(x => SEC[x].part === part).indexOf(s.sid) + 1;
     h += `<div class="sec-head"><h2><span class="jp">問題${idx}</span>${SEC[s.sid].name}</h2><div class="instr">${SEC[s.sid].instr.replace('空欄', s.qs.length ? `（${M.dn[s.qs[0]]}）から（${M.dn[s.qs[s.qs.length - 1]]}）` : '空欄')}</div></div>`;
     if (s.sid === 'G3' && s.qs.length) {
       const q0 = QM.get(s.qs[0]);
       let p = q0.p || '';
-      // renumber gaps to display numbers
       p = p.replace(/[（(](\d{2})([ab]?)[）)]/g, (m, n, x) => { const id = s.qs.find(id => QM.get(id).n === +n); return id ? `（${M.dn[id]}${x}）` : m; });
       h += `<div class="passage" style="max-height:none">${fmtPassage(p, -1)}</div>`;
     }
+    let lastGid = null;
     for (const id of s.qs) {
       const q = QM.get(id), a = M.ans[id];
+      if (isR(q.sid) && q.gid !== lastGid) {
+        lastGid = q.gid;
+        h += `<div class="mq-src">${srcHTML(q)}</div>`;
+      }
       const wrong = graded && a !== q.a;
       h += `<div class="mq${wrong ? ' wrong' : ''}" id="mq-${M.dn[id]}${part}" data-id="${id}" ${graded && !wrong ? 'data-ok="1"' : ''}>
         <div class="qtext"><span class="qnum">${M.dn[id]}</span>${s.sid === 'G3' ? '' : fmt(q.q)}</div>
         ${optsHTML(q, id)}
-        ${graded ? `${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<div class="kbd" style="margin-top:8px">${a ? '' : 'Chưa trả lời. '}Đề tháng ${q.label}, câu ${q.n}</div>` : ''}</div>`;
+        ${graded ? `${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<div class="kbd" style="margin-top:8px">${a ? '' : 'Chưa trả lời. '}Đề tháng ${q.label}, câu ${q.n}${q.t ? `. Dạng: ${esc(QT[q.t].name)}` : ''}</div>` : ''}</div>`;
     }
   }
   return h;
@@ -439,28 +566,27 @@ function finishMock() {
   const M = mock;
   clearInterval(timerId); timerId = null;
   M.done = true;
+  const all = M.secs.flatMap(s => s.qs);
   let ok = 0;
-  const bySec = M.secs.map(s => {
-    let k = 0;
-    for (const id of s.qs) { const q = QM.get(id); if (M.ans[id]) record(id, M.ans[id] === q.a); if (M.ans[id] === q.a) k++; }
-    ok += k; return [s.sid, k, s.qs.length];
-  });
-  const partsLabel = M.parts === 'VG' ? 'Từ vựng + Ngữ pháp' : PART[M.parts].name;
-  history.unshift({ t: Date.now(), title: M.title, parts: partsLabel, ok, total: M.total });
+  for (const id of all) { const q = QM.get(id); if (M.ans[id]) record(id, M.ans[id] === q.a); if (M.ans[id] === q.a) ok++; }
+  const { bySec, byType } = breakdown(all, M.ans);
+  history.unshift({ t: Date.now(), title: M.title, parts: partsName(M.parts), ok, total: M.total });
   history = history.slice(0, 30); store.set('history', history);
-  if (M.exam !== 'random' && M.parts === 'VG') {
-    const best = store.get('best', {}); const pct = Math.round(ok / M.total * 100);
-    if (best[M.exam] == null || pct > best[M.exam]) { best[M.exam] = pct; store.set('best', best); }
+  if (M.exam !== 'random') {
+    let best = store.get('best', {});
+    let b = best[M.exam]; if (typeof b === 'number') b = { VG: b }; b = b || {};
+    const pct = Math.round(ok / M.total * 100);
+    if (b[M.parts] == null || pct > b[M.parts]) { b[M.parts] = pct; best[M.exam] = b; store.set('best', best); }
   }
-  lastResult = { M, ok, bySec };
+  lastResult = { M, ok, bySec, byType };
   go('#/result');
 }
 function viewResult() {
-  const { M, ok, bySec } = lastResult;
+  const { M, ok, bySec, byType } = lastResult;
   const wrong = M.secs.flatMap(s => s.qs).filter(id => M.ans[id] !== QM.get(id).a);
   app.innerHTML = `
   <div class="result-top">${scoreCircle(ok, M.total)}
-    <div><h1>${esc(M.title)}: đúng ${ok}/${M.total} câu</h1>${secTable(bySec)}</div></div>
+    <div><h1>${esc(M.title)}: đúng ${ok}/${M.total} câu</h1>${secTable(bySec)}${byType && byType.length ? `<h3 class="mt-s">Đọc hiểu theo dạng câu hỏi</h3>${typeTable(byType)}` : ''}</div></div>
   <div class="row" style="margin-bottom:28px">
     ${wrong.length ? `<button class="btn primary" id="redo">Ôn lại ${wrong.length} câu sai</button>` : ''}
     <button class="btn" id="again">Làm lại đề này</button>
@@ -477,6 +603,11 @@ function viewResult() {
     $$('#filter button').forEach(x => x.setAttribute('aria-pressed', x === b));
     const only = b.dataset.v === 'wrong';
     $$('#booklet .mq').forEach(el => { el.hidden = only && el.dataset.ok === '1'; });
+    $$('#booklet .mq-src').forEach(el => {
+      let n = el.nextElementSibling, any = false;
+      while (n && n.classList.contains('mq')) { if (!n.hidden) any = true; n = n.nextElementSibling; }
+      el.hidden = only && !any;
+    });
   };
 }
 
@@ -494,11 +625,11 @@ function viewNotebook() {
     <div class="row" style="margin:20px 0 32px"><button class="btn primary" data-redo="all">Ôn lại cả ${ids.length} câu</button></div>
     ${by.map(([s, xs]) => `<section style="margin-bottom:32px"><div class="group-title"><h2 style="margin:0">${SEC[s].name} <span class="jp muted" style="font-weight:400">${SEC[s].jp}</span></h2><button class="link" data-redo="${s}">Ôn ${xs.length} câu này</button></div>
       ${xs.map(id => { const q = QM.get(id); return `<div class="nb-item"><div><div class="jp">${q.sid === 'G3' ? `Chỗ trống (${q.n}) trong đoạn văn` : fmt(q.q)}</div>
-        <div class="small muted">Đề tháng ${q.label}, câu ${q.n}. Đáp án: ${q.a}. ${esc(q.o[q.a - 1].replace(/⟦|⟧/g, ''))}. Sai ${stats[id][1]} lần.</div></div>
+        <div class="small muted">Đề tháng ${q.label}, câu ${q.n}${q.t ? `, ${esc(QT[q.t].name.toLowerCase())}` : ''}. Đáp án: ${q.a}. ${esc(q.o[q.a - 1].replace(/⟦|⟧/g, ''))}. Sai ${stats[id][1]} lần.</div></div>
         <button class="btn ghost small" data-rm="${id}">Bỏ khỏi sổ</button></div>`; }).join('')}</section>`).join('')}</div>`;
   app.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.redo) { app.onclick = null; startPractice(shuffle(t.dataset.redo === 'all' ? ids : ids.filter(id => QM.get(id).sid === t.dataset.redo))); }
+    if (t.dataset.redo) { app.onclick = null; const list = (t.dataset.redo === 'all' ? ids : ids.filter(id => QM.get(id).sid === t.dataset.redo)).map(id => QM.get(id)); startPractice(groupShuffle(list).map(q => q.id)); }
     if (t.dataset.rm) { stats[t.dataset.rm][2] = 1; store.set('stats', stats); updateBadge(); viewNotebook(); }
   };
 }

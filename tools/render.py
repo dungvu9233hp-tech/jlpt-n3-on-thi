@@ -65,7 +65,7 @@ def render(path, start_page=0, end_page=None):
                 if u is None and inu: s+='⟧';inu=False
                 s+=t; prev=x1
             if inu: s+='⟧'
-            items.append({'p':start_page+pi,'y':round(top,1),'x':round(ch[0]['x0'],1),'s':s})
+            items.append({'p':start_page+pi,'y':round(top,1),'b':round(bot,1),'x':round(ch[0]['x0'],1),'x1':round(max(c['x1'] for c in ch),1),'s':s})
         items.sort(key=lambda i:i['y'])
         out.extend(items)
     return out
