@@ -16,8 +16,8 @@ const PART = { V: { name: 'Từ vựng', jp: '文字・語彙', min: 30 }, G: { 
 const Q = [];
 for (const ex of window.EXAMS) {
   for (const s of ex.s) {
-    for (const [n, q, o, a] of s.qs) {
-      Q.push({ id: `${ex.id}/${s.id}/${n}`, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, p: s.p || null });
+    for (const [n, q, o, a, note] of s.qs) {
+      Q.push({ id: `${ex.id}/${s.id}/${n}`, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, note: note || null, p: s.p || null });
     }
   }
 }
@@ -58,8 +58,8 @@ function fmt(s) {
   return h.replace(/\n/g, '<br>');
 }
 function fmtPassage(p, cur) {
-  return esc(p).split('\n').map(par => '<p>' + par.replace(/（(\d{2})）/g, (m, n) =>
-    `<span class="gap${+n === cur ? ' cur' : ''}" data-gap="${n}">（${n}）</span>`) + '</p>').join('');
+  return esc(p).split('\n').map(par => '<p>' + par.replace(/[（(](\d{2})([ab]?)[）)]/g, (m, n, s) =>
+    `<span class="gap${+n === cur ? ' cur' : ''}" data-gap="${n}">（${n}${s}）</span>`) + '</p>').join('');
 }
 const isCols = q => q.sid !== 'V5' && q.o.every(o => o.replace(/⟦|⟧/g, '').length <= 12);
 
@@ -258,7 +258,7 @@ function viewPracticeRun() {
     P.ans[q.id] = i;
     const ok = i === q.a;
     grade(card, i, q.a); record(q.id, ok);
-    $('#fb').innerHTML = `<div class="feedback"><span class="verdict ${ok ? 'ok' : 'ng'}">${ok ? 'Chính xác.' : `Chưa đúng. Đáp án là ${q.a}.`}</span>
+    $('#fb').innerHTML = (q.note ? `<p class="note">${esc(q.note)}</p>` : '') + `<div class="feedback"><span class="verdict ${ok ? 'ok' : 'ng'}">${ok ? 'Chính xác.' : `Chưa đúng. Đáp án là ${q.a}.`}</span>
       <button class="btn primary" id="next">${P.i + 1 < P.ids.length ? 'Câu tiếp theo' : 'Xem kết quả'}</button></div>`;
     $('#next').onclick = next; $('#next').focus({ preventScroll: true });
   };
@@ -368,7 +368,7 @@ function booklet(M, graded) {
       const q0 = QM.get(s.qs[0]);
       let p = q0.p || '';
       // renumber gaps to display numbers
-      p = p.replace(/（(\d{2})）/g, (m, n) => { const id = s.qs.find(id => QM.get(id).n === +n); return id ? `（${M.dn[id]}）` : m; });
+      p = p.replace(/[（(](\d{2})([ab]?)[）)]/g, (m, n, x) => { const id = s.qs.find(id => QM.get(id).n === +n); return id ? `（${M.dn[id]}${x}）` : m; });
       h += `<div class="passage" style="max-height:none">${fmtPassage(p, -1)}</div>`;
     }
     for (const id of s.qs) {
@@ -377,7 +377,7 @@ function booklet(M, graded) {
       h += `<div class="mq${wrong ? ' wrong' : ''}" id="mq-${M.dn[id]}${part}" data-id="${id}" ${graded && !wrong ? 'data-ok="1"' : ''}>
         <div class="qtext"><span class="qnum">${M.dn[id]}</span>${s.sid === 'G3' ? '' : fmt(q.q)}</div>
         ${optsHTML(q, id)}
-        ${graded ? `<div class="kbd" style="margin-top:8px">${a ? '' : 'Chưa trả lời. '}Đề tháng ${q.label}, câu ${q.n}</div>` : ''}</div>`;
+        ${graded ? `${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<div class="kbd" style="margin-top:8px">${a ? '' : 'Chưa trả lời. '}Đề tháng ${q.label}, câu ${q.n}</div>` : ''}</div>`;
     }
   }
   return h;

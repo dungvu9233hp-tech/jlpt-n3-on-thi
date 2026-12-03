@@ -200,6 +200,13 @@ def parse_exam(fname, g_last=23):
             if ov:
                 item.update(ov)
             if sid == 'G2':
+                t = item['q']
+                B = '[\ue000★]'
+                t = re.sub(rf'(?<={B})\s*[A-Za-zＡ-Ｚａ-ｚ.．、]+\s*(?={B})', ' ', t)   # stray char between blanks
+                t = re.sub(rf'(?<={B})[A-Za-zＡ-Ｚａ-ｚ.．]+', '', t)                     # glued after a blank
+                t = re.sub(rf'[A-Za-zＡ-Ｚａ-ｚ](?={B})', '', t)                          # glued before a blank
+                t = re.sub(r'^\d{1,2}\s+', '', t)
+                item['q'] = re.sub(r' {2,}', ' ', t)
                 nb = item['q'].count('\ue000') + item['q'].count('★')
                 if nb != 4:
                     errors.append(f'{sid} q{q["n"]} blanks={nb}')
@@ -241,6 +248,16 @@ def build_passage(pl):
 
 
 OVERRIDES = {
+    # --- fixes verified against page images (typos / layout errors in the source PDFs) ---
+    ('2010-07', 'G3', 19): {'o': ['ａ ところが／ｂ あるのです', 'ａ なぜなら／ｂ あるからです', 'ａ でも／ｂ あるでしょうか', 'ａ たとえば／ｂ あるとしましょう']},
+    ('2015-07', 'G2', 17): {'q': '一人暮らしを始めて 3 か月が過ぎたが、家に\ue000 \ue000 ★ \ue000といつも思う。'},
+    ('2015-07', 'G2', 18): {'q': '30 日以上\ue000 \ue000 ★ \ue000。',
+                             'note': 'Trong file đề, câu này bị dán nhầm đuôi câu khác ("が、すぐ気にならなくなった"). Câu đúng: 30日以上雨の降らない日が続いている。'},
+    ('2023-07', 'G2', 15): {'q': '私は子供のとき、ピアノを習っていたが、3 年でやめてしまった。何回\ue000 \ue000 ★ \ue000嫌になってしまったのだ。',
+                             'note': 'File đề đặt ★ ở ô thứ 2 (khi đó đáp án sẽ là 3 なかなか), nhưng file đáp án ghi 1. Ở đây ★ được đặt ở ô thứ 3 cho khớp với đáp án: 練習しても → なかなか → ★上手に弾けない → 曲があって.'},
+    ('2021-07', 'V1', 4): {'q': 'このあたりに⟦駐車⟧しましょう。', 'o': ['しゅしゃ', 'しゅうし', 'ちゅしゃ', 'ちゅうしゃ']},
+    ('2016-07', 'V2', 10): {'o': ['成積', '成績', '整績', '整積']},
+    ('2017-07', 'G1', 4): {'o': ['便利である一方で', '便利なのだから', '便利だとすると', '便利であるように']},
     # stray '、' drawn over an underline in the source PDF; verified with key (★ = option 1)
     ('2023-12', 'G2', 18): {'q': '読書が趣味の友人は、いつどんな本を読んだかを、\ue000 \ue000 ★ \ue000 そうだ。'},
 }

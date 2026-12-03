@@ -125,6 +125,7 @@ p { margin: 0 0 12px; }
 .feedback .verdict.ok { color: var(--redpen); }
 .feedback .verdict.ng { color: var(--ink); }
 .kbd { font-size: 13px; color: var(--muted); }
+.note { margin: 14px 0 0; padding: 10px 14px; background: var(--mark-soft); border-radius: var(--r-sm); font-size: 14px; line-height: 1.6; }
 
 /* ---------- setup forms ---------- */
 .panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-lg); padding: clamp(18px, 3vw, 28px); margin-bottom: 20px; }
