@@ -203,6 +203,26 @@ p { margin: 0 0 12px; }
 .nb-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .nb-item .jp { font-size: 17px; }
 
+/* ---------- translations ---------- */
+.tr { margin-top: 16px; border-top: 1px dashed var(--rule); padding-top: 14px; display: grid; gap: 12px; font-size: 15px; line-height: 1.65; }
+.tr:empty { display: none; }
+.tr-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
+.tr-k { font-size: 13px; font-weight: 600; color: var(--mark); padding-top: 2px; }
+.tr-ov { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.tr-ov li.ok { font-weight: 600; color: var(--redpen); }
+.tr blockquote { margin: 0 0 6px; padding: 6px 12px; background: #FFF6D6; border-left: 3px solid #E8B923; border-radius: 4px; font-size: 16px; line-height: 1.8; }
+.tr-evv { font-style: italic; }
+.voc { border-collapse: collapse; font-size: 14.5px; width: 100%; }
+.voc td { padding: 3px 14px 3px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.voc td:first-child { font-size: 16px; white-space: nowrap; }
+.voc td:nth-child(2) { font-size: 13px; }
+.voc td:last-child { width: 48%; }
+mark.ev { background: #FFE58A; color: inherit; border-radius: 2px; padding: 1px 0; }
+.tr-d { margin-top: 10px; }
+.tr-d summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--mark); }
+.tr-d .tr { border-top: 0; padding-top: 6px; margin-top: 6px; }
+@media (max-width: 560px) { .tr-row { grid-template-columns: 1fr; gap: 2px; } }
+
 /* ---------- reading ---------- */
 .practice-wide { max-width: 1120px; }
 .rd { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }

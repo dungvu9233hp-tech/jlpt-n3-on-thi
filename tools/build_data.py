@@ -13,7 +13,7 @@ for ex in D:
     for sec in R:
         gs=[]
         for g in sec['groups']:
-            G={'qs':[[q['n'],q['q'],q['o'],q['a'],classify(sec['id'],q['q'])] for q in g['qs']]}
+            G={'qs':[[q['n'],q['q'],q['o'],q['a'],classify(sec['id'],q['q'])]+([q['note']] if q.get('note') else []) for q in g['qs']]}
             if g.get('img'): G['img']='img/'+g['img']; G['w']=g['w']; G['h']=g['h']
             else: G['p']=g['p']
             gs.append(G)

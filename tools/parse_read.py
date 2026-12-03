@@ -177,7 +177,7 @@ def parse_reading(fname, first_q):
             if sid == 'R7':
                 if doc:
                     name, W, H = crop_doc(fname, doc, f'{eid}-R7.webp')
-                    G['img'] = name; G['w'] = W; G['h'] = H
+                    G['img'] = name; G['w'] = W; G['h'] = H; G['doc'] = join_lines(doc)
                 else:
                     errors.append('R7: no document lines')
             else:
@@ -203,6 +203,13 @@ def parse_reading(fname, first_q):
     return secs, errors
 
 
+READ_OVERRIDES = {
+    ('2011-12', 'R7', 38): {'a': 2, 'note': 'File đáp án ghi 3 (1200円), nhưng tài liệu có ghi chú: tháng 1, 2 dùng sân ban ngày và buổi tối được giảm 200円. Người không phải thị dân, Chủ nhật, ban ngày: 1200円 − 200円 = 1000円, nên đáp án đúng là 2.'},
+    ('2013-12', 'R7', 39): {'o': ['①', '②', '③', '④'], 'note': 'File đề in các lựa chọn theo thứ tự ①③②④ (lỗi in). Đã xếp lại thành ①②③④ để khớp với đáp án 2 (② さくら屋).'},
+    ('2021-07', 'R5', 31): {'a': 4, 'note': 'File đáp án ghi 1, nhưng bài viết: 町までは遠く、運ぶ間に少しずつとけて小さくなりますから、氷はとても大事なものでした, khớp với lựa chọn 4. Lựa chọn 1 sai vì băng được làm vào mùa đông rồi mới cất vào 氷室, không phải làm trong phòng đặc biệt.'},
+}
+
+
 if __name__ == '__main__':
     key = json.load(open('/home/claude/work/key_read.json'))
     res, total = {}, 0
@@ -214,6 +221,7 @@ if __name__ == '__main__':
             for g in s['groups']:
                 for q in g['qs']:
                     q['a'] = key[eid].get(str(q['n']))
+                    q.update(READ_OVERRIDES.get((eid, s['id'], q['n']), {}))
         res[eid] = secs
         total += len(errs)
         print(f'== {eid}: {sum(len(g["qs"]) for s in secs for g in s["groups"])} q, {len(errs)} errors')

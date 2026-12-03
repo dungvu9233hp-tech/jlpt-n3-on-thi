@@ -39,9 +39,9 @@ for (const ex of window.EXAMS) {
       s.g.forEach((g, gi) => {
         const gid = `${ex.id}/${s.id}/g${gi}`;
         GROUPS.set(gid, []);
-        for (const [n, q, o, a, t] of g.qs) {
+        for (const [n, q, o, a, t, note] of g.qs) {
           const id = `${ex.id}/${s.id}/${n}`;
-          Q.push({ id, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, t, note: null, p: g.p || null, img: g.img || null, w: g.w, h: g.h, gid });
+          Q.push({ id, ex: ex.id, label: ex.label, sid: s.id, n, q, o, a, t, note: note || null, p: g.p || null, img: g.img || null, w: g.w, h: g.h, gid });
           GROUPS.get(gid).push(id);
         }
       });
@@ -102,8 +102,70 @@ function fmtPassage(p, cur) {
   return esc(p).split('\n').map(par => '<p>' + par.replace(/[（(](\d{2})([ab]?)[）)]/g, (m, n, s) =>
     `<span class="gap${+n === cur ? ' cur' : ''}" data-gap="${n}">（${n}${s}）</span>`) + '</p>').join('');
 }
-function fmtReading(p) {
-  return esc(p).replace(/⟦([^⟧]*)⟧/g, '<u>$1</u>').split('\n').map(l => `<p>${l || '&nbsp;'}</p>`).join('');
+/** render reading text; ranges = [[start, end), ...] raw-index ranges to highlight as evidence */
+function fmtReading(p, ranges = []) {
+  const inR = i => ranges.some(([a, b]) => i >= a && i < b);
+  let out = '<p>', u = false, m = false, cu = false, cm = false;
+  const close = () => { if (cm) out += '</mark>'; if (cu) out += '</u>'; cu = cm = false; };
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (c === '⟦') { u = true; continue; }
+    if (c === '⟧') { u = false; continue; }
+    if (c === '\n') { close(); out += '</p><p>'; continue; }
+    m = inR(i);
+    if (u !== cu || m !== cm) { close(); if (u) out += '<u>'; if (m) out += '<mark class="ev">'; cu = u; cm = m; }
+    out += esc(c);
+  }
+  close();
+  return out + '</p>';
+}
+/** find quotes in raw text ignoring whitespace and underline markers; returns raw index ranges */
+function findRanges(raw, quotes) {
+  const map = [], skip = /[\s　⟦⟧【】]/;
+  let norm = '';
+  for (let i = 0; i < raw.length; i++) if (!skip.test(raw[i])) { norm += raw[i]; map.push(i); }
+  const out = [];
+  for (const qt of quotes || []) {
+    const nq = [...qt].filter(c => !skip.test(c)).join('');
+    if (!nq) continue;
+    const at = norm.indexOf(nq);
+    if (at >= 0) out.push([map[at], map[at + nq.length - 1] + 1]);
+  }
+  return out;
+}
+/* ---------- translations (loaded per exam on demand) ---------- */
+const VI = {};
+function loadVI(ex) {
+  if (!VI[ex]) VI[ex] = fetch(`vi/${ex}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  return VI[ex];
+}
+function trHTML(q, it) {
+  if (!it) return '<p class="muted small">Câu này chưa có bản dịch.</p>';
+  const ov = (it.ov || []).map((o, i) => `<li class="${i + 1 === q.a ? 'ok' : ''}"><b>${i + 1}.</b> ${esc(o)}</li>`).join('');
+  let h = `<div class="tr-row"><span class="tr-k">Dịch đề</span><div>${esc(it.qv || '–')}</div></div>
+    <div class="tr-row"><span class="tr-k">Đáp án</span><ol class="tr-ov">${ov}</ol></div>`;
+  if (it.ev && it.ev.length) {
+    h += `<div class="tr-row"><span class="tr-k">Căn cứ ${q.img ? 'trong tài liệu' : 'trong bài'}</span><div>${it.ev.map(e => `<blockquote class="jp">${esc(e)}</blockquote>`).join('')}<div class="tr-evv">${esc(it.evv || '')}</div></div></div>`;
+    if (it.voc && it.voc.length) h += `<div class="tr-row"><span class="tr-k">Từ vựng</span><table class="voc"><tbody>${it.voc.map(v => `<tr><td class="jp">${esc(v[0])}</td><td class="jp muted">${esc(v[1])}</td><td>${esc(v[2])}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  h += `<div class="tr-row"><span class="tr-k">Giải thích</span><div>${esc(it.ex || '–')}</div></div>`;
+  return h;
+}
+/** fill a translation box and highlight evidence in the given passage element */
+function showTranslation(q, box, passageEl) {
+  box.innerHTML = '<p class="muted small">Đang tải bản dịch…</p>';
+  loadVI(q.ex).then(d => {
+    const it = (d.items || d)[`${q.sid}/${q.n}`];
+    box.innerHTML = trHTML(q, it);
+    if (it && it.ev && passageEl && q.p) {
+      const rs = findRanges(q.p, it.ev);
+      if (rs.length) {
+        passageEl.innerHTML = fmtReading(q.p, rs);
+        const mk = passageEl.querySelector('mark.ev');
+        if (mk && passageEl.scrollHeight > passageEl.clientHeight) passageEl.scrollTop = Math.max(0, mk.offsetTop - passageEl.offsetTop - 40);
+      }
+    }
+  });
 }
 function srcHTML(q) {
   if (q.img) return `<figure class="doc"><a href="${q.img}" target="_blank" rel="noopener" title="Mở ảnh cỡ lớn"><img src="${q.img}" width="${q.w}" height="${q.h}" alt="Tài liệu của câu hỏi tìm thông tin, đề tháng ${q.label}" loading="lazy"></a><figcaption>Bấm vào ảnh để xem cỡ lớn.</figcaption></figure>`;
@@ -373,6 +435,8 @@ function viewPracticeRun() {
     $('#fb').innerHTML = (q.note ? `<p class="note">${esc(q.note)}</p>` : '') + `<div class="feedback"><span class="verdict ${ok ? 'ok' : 'ng'}">${ok ? 'Chính xác.' : `Chưa đúng. Đáp án là ${q.a}.`}</span>
       <button class="btn primary" id="next">${P.i + 1 < P.ids.length ? 'Câu tiếp theo' : 'Xem kết quả'}</button></div>`;
     $('#next').onclick = next; $('#next').focus({ preventScroll: true });
+    const box = document.createElement('div'); box.className = 'tr'; $('#fb').appendChild(box);
+    showTranslation(q, box, R ? $('#src .reading') : null);
   };
   if (answered) answer(answered);
   card.addEventListener('click', e => { const b = e.target.closest('.opt'); if (b && !b.disabled) answer(+b.dataset.i); });
@@ -504,7 +568,8 @@ function booklet(M, graded) {
       h += `<div class="mq${wrong ? ' wrong' : ''}" id="mq-${M.dn[id]}${part}" data-id="${id}" ${graded && !wrong ? 'data-ok="1"' : ''}>
         <div class="qtext"><span class="qnum">${M.dn[id]}</span>${s.sid === 'G3' ? '' : fmt(q.q)}</div>
         ${optsHTML(q, id)}
-        ${graded ? `${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<div class="kbd" style="margin-top:8px">${a ? '' : 'Chưa trả lời. '}Đề tháng ${q.label}, câu ${q.n}${q.t ? `. Dạng: ${esc(QT[q.t].name)}` : ''}</div>` : ''}</div>`;
+        ${graded ? `${q.note ? `<p class="note">${esc(q.note)}</p>` : ''}<div class="kbd" style="margin-top:8px">${a ? '' : 'Chưa trả lời. '}Đề tháng ${q.label}, câu ${q.n}${q.t ? `. Dạng: ${esc(QT[q.t].name)}` : ''}</div>
+          <details class="tr-d"><summary>Dịch và giải thích</summary><div class="tr"></div></details>` : ''}</div>`;
     }
   }
   return h;
@@ -596,6 +661,14 @@ function viewResult() {
     <div class="seg" id="filter"><button aria-pressed="true" data-v="all">Tất cả</button><button aria-pressed="false" data-v="wrong">Chỉ câu sai</button></div></div>
   <div class="booklet" id="booklet">${booklet(M, true)}</div>`;
   $$('#booklet .mq').forEach(el => grade(el, M.ans[el.dataset.id] || null, QM.get(el.dataset.id).a, false));
+  $$('#booklet details.tr-d').forEach(d => d.addEventListener('toggle', () => {
+    if (!d.open || d.dataset.done) return;
+    d.dataset.done = '1';
+    const mq = d.closest('.mq'), q = QM.get(mq.dataset.id);
+    let src = mq.previousElementSibling;
+    while (src && !src.classList.contains('mq-src')) src = src.previousElementSibling;
+    showTranslation(q, $('.tr', d), isR(q.sid) && src ? $('.reading', src) : null);
+  }));
   if (wrong.length) $('#redo').onclick = () => startPractice(wrong);
   $('#again').onclick = () => startMock(M.exam === 'random' ? 'random' : M.exam, M.parts, M.timed);
   $('#filter').onclick = e => {

@@ -75,7 +75,7 @@ def split_options(line, expect, one_per_line):
             nx = n + 1
             mm = re.search('(?<=\\S)[' + '１２３４'[nx-1] + '](?=\\S)|(?:^|\\s)[' + str(nx) + '１２３４'[nx-1] + ']\\s+(?=\\S)', opts[i][1])
             nxt_ch = opts[i][1][mm.end():mm.end() + 1] if mm else ''
-            if mm and (i + 1 == len(opts)) and mm.start() > 0 and nxt_ch not in '月日時年分回人歳個枚本円週か万千':
+            if mm and (i + 1 == len(opts)) and mm.start() > 0 and nxt_ch not in '月日時年分回人歳個枚本円週か万千箱冊台杯匹件名階度番つ号kKgGmMc０１２３４５６７８９0123456789%％':
                 t = opts[i][1]
                 opts[i][1] = t[:mm.start()].strip()
                 opts.insert(i + 1, [nx, t[mm.end():].strip()])
